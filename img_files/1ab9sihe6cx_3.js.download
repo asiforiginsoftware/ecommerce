@@ -1,0 +1,4 @@
+;!function(){try { var e="undefined"!=typeof globalThis?globalThis:"undefined"!=typeof global?global:"undefined"!=typeof window?window:"undefined"!=typeof self?self:{},n=(new e.Error).stack;n&&((e._debugIds|| (e._debugIds={}))[n]="39e4fe4a-c954-0ca3-47aa-cc2b5d3b25cd")}catch(e){}}();
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,981487,e=>{"use strict";e.i(591399);var i=e.i(710300);e.s(["UserMenu",()=>i.UserMenu])},486512,function(e){e.n(e.i(981487))}]);
+
+//# debugId=39e4fe4a-c954-0ca3-47aa-cc2b5d3b25cd
