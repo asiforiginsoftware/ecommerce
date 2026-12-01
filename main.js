@@ -59,6 +59,7 @@ cartDrawer.innerHTML = `
         <button class="checkout-btn" type="button">
             Proceed to Checkout
         </button>
+        <div>my name is asif</div>
     </div>
 `;
 
