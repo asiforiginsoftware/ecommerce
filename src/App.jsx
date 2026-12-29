@@ -6,6 +6,8 @@ import CategoryCarousel from "./components/CategoryCarousel.jsx";
 import FeaturedProducts from "./components/FeaturedProducts.jsx";
 import Footer from "./components/Footer.jsx";
 import AboutPage from "./components/AboutPage.jsx";
+import CustomerAuthPage from "./components/CustomerAuthPage.jsx";
+import MyOrdersPage from "./components/MyOrdersPage.jsx";
 import CartDrawer from "./components/CartDrawer.jsx";
 import Toast from "./components/Toast.jsx";
 import AdminDashboard from "./components/AdminDashboard.jsx";
@@ -13,13 +15,21 @@ import AdminLogin from "./components/AdminLogin.jsx";
 import { readSavedCart } from "./utils/cartStorage.js";
 import {
   clearAdminToken,
-  createOrder,
   fetchAdminDashboard,
   fetchCurrentAdmin,
   getAdminToken,
   loginAdmin,
   logoutAdmin,
 } from "./utils/adminApi.js";
+import {
+  clearCustomerToken,
+  fetchCurrentCustomer,
+  getCustomerToken,
+  loginCustomer,
+  logoutCustomer,
+  placeCustomerOrder,
+  registerCustomer,
+} from "./utils/customerApi.js";
 import {
   clearAnalytics,
   readAnalytics,
@@ -31,19 +41,35 @@ import {
   saveProducts,
 } from "./utils/productStorage.js";
 
-const isAdminHash = () => window.location.hash === "#admin";
-const isAboutHash = () => window.location.hash === "#about";
+const getCurrentPage = () => {
+  const hash = window.location.hash;
+  if (hash === "#admin") return "admin";
+  if (hash === "#about") return "about";
+  if (hash === "#account") return "account";
+  if (hash === "#orders") return "orders";
+  return "store";
+};
 
 export default function App() {
   const [cart, setCart] = useState(readSavedCart);
   const [catalog, setCatalog] = useState(readStoredProducts);
   const [analytics, setAnalytics] = useState(readAnalytics);
-  const [isAdminView, setIsAdminView] = useState(isAdminHash);
-  const [isAboutView, setIsAboutView] = useState(isAboutHash);
+  const [page, setPage] = useState(getCurrentPage);
+  const isAdminView = page === "admin";
+  const isAboutView = page === "about";
+  const isAccountView = page === "account";
+  const isOrdersView = page === "orders";
+
+  // Admin auth state
   const [adminUser, setAdminUser] = useState(null);
   const [adminAuthChecking, setAdminAuthChecking] = useState(false);
   const [adminAuthError, setAdminAuthError] = useState("");
   const [serverSummary, setServerSummary] = useState(null);
+
+  // Customer auth state
+  const [customerUser, setCustomerUser] = useState(null);
+  const [authNotice, setAuthNotice] = useState("");
+  const [postAuthTarget, setPostAuthTarget] = useState("orders");
   const [activeFilter, setActiveFilter] = useState("all");
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
@@ -54,14 +80,28 @@ export default function App() {
 
   useEffect(() => {
     const handleHashChange = () => {
-      const nextIsAdmin = isAdminHash();
-      const nextIsAbout = isAboutHash();
-      setIsAdminView(nextIsAdmin);
-      setIsAboutView(nextIsAbout);
-      if (nextIsAdmin) setIsCartOpen(false);
+      const nextPage = getCurrentPage();
+      setPage(nextPage);
+      if (nextPage === "admin") setIsCartOpen(false);
     };
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
+  }, []);
+
+  useEffect(() => {
+    const token = getCustomerToken();
+    if (!token) return;
+    const controller = new AbortController();
+    fetchCurrentCustomer({ signal: controller.signal })
+      .then((data) => {
+        setCustomerUser(data.user);
+      })
+      .catch((error) => {
+        if (error?.name === "AbortError") return;
+        clearCustomerToken();
+        setCustomerUser(null);
+      });
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -210,12 +250,17 @@ export default function App() {
       return false;
     }
 
+    if (!customerUser) {
+      openCustomerAuth("Sign in or create an account to book your order.", "cart");
+      return false;
+    }
+
     setIsCheckingOut(true);
     setCheckoutError("");
     setAnalytics(recordEvent("checkout_attempt", { isEmpty: false, items: itemCount }));
 
     try {
-      const data = await createOrder({
+      const data = await placeCustomerOrder({
         ...customerDetails,
         items: cart.map((item) => ({
           name: item.name,
@@ -242,6 +287,12 @@ export default function App() {
       }
       return true;
     } catch (error) {
+      if (error.status === 401) {
+        clearCustomerToken();
+        setCustomerUser(null);
+        openCustomerAuth("Your session expired. Please sign in again to book.", "cart");
+        return false;
+      }
       setCheckoutError(error.message || "Could not place order. Please try again.");
       return false;
     } finally {
@@ -298,8 +349,7 @@ export default function App() {
 
   function openAdminView() {
     window.location.hash = "#admin";
-    setIsAdminView(true);
-    setIsAboutView(false);
+    setPage("admin");
     setIsCartOpen(false);
     setAnalytics(readAnalytics());
     window.scrollTo({ top: 0 });
@@ -307,23 +357,40 @@ export default function App() {
 
   function exitAdminView() {
     window.location.hash = "#home";
-    setIsAdminView(false);
-    setIsAboutView(false);
+    setPage("store");
     window.scrollTo({ top: 0 });
   }
 
   function openAboutView() {
     window.location.hash = "#about";
-    setIsAdminView(false);
-    setIsAboutView(true);
+    setPage("about");
     setIsCartOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function openCustomerAuth(notice = "", target = "orders") {
+    setAuthNotice(notice);
+    setPostAuthTarget(target);
+    setIsCartOpen(false);
+    window.location.hash = "#account";
+    setPage("account");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openOrdersView() {
+    if (!customerUser) {
+      openCustomerAuth("Sign in or register to track your order status.", "orders");
+      return;
+    }
+    setIsCartOpen(false);
+    window.location.hash = "#orders";
+    setPage("orders");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function navigateToStoreSection(sectionId = "home") {
-    const wasAway = isAdminView || isAboutView;
-    setIsAdminView(false);
-    setIsAboutView(false);
+    const wasAway = page !== "store";
+    setPage("store");
     window.location.hash = `#${sectionId}`;
     if (sectionId === "home") {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -335,6 +402,54 @@ export default function App() {
       }, wasAway ? 40 : 0);
     });
   }
+
+  async function handleCustomerLogin(credentials) {
+    const data = await loginCustomer(credentials);
+    setCustomerUser(data.user);
+    setAuthNotice("");
+    setMessage(`Welcome back, ${data.user.name}!`);
+    if (postAuthTarget === "cart") {
+      setPage("store");
+      window.location.hash = "#products";
+      setIsCartOpen(true);
+    } else {
+      setPage("orders");
+      window.location.hash = "#orders";
+    }
+  }
+
+  async function handleCustomerRegister(payload) {
+    const data = await registerCustomer(payload);
+    setCustomerUser(data.user);
+    setAuthNotice("");
+    setMessage(`Account created! Welcome, ${data.user.name}.`);
+    if (postAuthTarget === "cart") {
+      setPage("store");
+      window.location.hash = "#products";
+      setIsCartOpen(true);
+    } else {
+      setPage("orders");
+      window.location.hash = "#orders";
+    }
+  }
+
+  async function handleCustomerLogout() {
+    await logoutCustomer();
+    setCustomerUser(null);
+    setLastOrder(null);
+    setMessage("You have been signed out.");
+    setPage("store");
+    window.location.hash = "#home";
+  }
+
+  const handleCustomerUnauthorized = useCallback(() => {
+    clearCustomerToken();
+    setCustomerUser(null);
+    setAuthNotice("Your session expired. Please sign in again.");
+    setPostAuthTarget("orders");
+    setPage("account");
+    window.location.hash = "#account";
+  }, []);
 
   function handleShopCategoryFromAbout(category) {
     handleFilterChange(category);
@@ -458,10 +573,11 @@ export default function App() {
       <Header
         itemCount={itemCount}
         isCartOpen={isCartOpen}
-        isAdminSignedIn={Boolean(adminUser)}
-        isAboutActive={isAboutView}
+        customerUser={customerUser}
+        activePage={page}
         onOpenCart={openCart}
-        onOpenLogin={openAdminView}
+        onOpenAccount={() => openCustomerAuth("", "orders")}
+        onOpenOrders={openOrdersView}
         onNavigateStore={navigateToStoreSection}
         onOpenAbout={openAboutView}
       />
@@ -471,6 +587,29 @@ export default function App() {
           onShopCategory={handleShopCategoryFromAbout}
           onNavigateStore={navigateToStoreSection}
         />
+      ) : isAccountView ? (
+        <CustomerAuthPage
+          onLogin={handleCustomerLogin}
+          onRegister={handleCustomerRegister}
+          onBack={() => navigateToStoreSection("home")}
+          notice={authNotice}
+        />
+      ) : isOrdersView ? (
+        customerUser ? (
+          <MyOrdersPage
+            user={customerUser}
+            onUnauthorized={handleCustomerUnauthorized}
+            onLogout={handleCustomerLogout}
+            onShopNow={() => navigateToStoreSection("products")}
+          />
+        ) : (
+          <CustomerAuthPage
+            onLogin={handleCustomerLogin}
+            onRegister={handleCustomerRegister}
+            onBack={() => navigateToStoreSection("home")}
+            notice="Sign in or create an account to track your orders."
+          />
+        )
       ) : (
         <main>
           <Hero />
@@ -485,17 +624,23 @@ export default function App() {
         onOpenCart={openCart}
         onOpenAdmin={openAdminView}
         onOpenAbout={openAboutView}
+        onOpenOrders={openOrdersView}
         onNavigateStore={navigateToStoreSection}
       />
       <CartDrawer
         cart={cart}
         isOpen={isCartOpen}
+        customerUser={customerUser}
         isCheckingOut={isCheckingOut}
         checkoutError={checkoutError}
         lastOrder={lastOrder}
         onClose={() => setIsCartOpen(false)}
         onRemove={removeFromCart}
         onCheckout={handleCheckout}
+        onRequireLogin={() =>
+          openCustomerAuth("Sign in or create an account to finish booking your order.", "cart")
+        }
+        onTrackOrder={openOrdersView}
         onDismissOrder={() => setLastOrder(null)}
       />
       <Toast message={message} />

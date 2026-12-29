@@ -150,14 +150,6 @@ export function deleteAdminUser(userId) {
   });
 }
 
-// Storefront order checkout (public)
-export function createOrder(payload) {
-  return apiRequest("/api/orders", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
-
 // Admin order management (protected)
 export function fetchAdminOrders() {
   return apiRequest("/api/admin/orders");

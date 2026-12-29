@@ -1,29 +1,41 @@
 import { useState } from "react";
 import { formatPrice } from "../data/storefront.js";
+import { downloadOrderReceiptPdf } from "../utils/orderReceiptPdf.js";
 
 export default function CartDrawer({
   cart,
   isOpen,
+  customerUser,
   isCheckingOut,
   checkoutError,
   lastOrder,
   onClose,
   onRemove,
   onCheckout,
+  onRequireLogin,
+  onTrackOrder,
   onDismissOrder,
 }) {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerAddress, setCustomerAddress] = useState("");
   const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   async function handleCheckoutClick() {
+    if (!customerUser) {
+      onRequireLogin?.();
+      return;
+    }
+
     const succeeded = await onCheckout({
-      customer_name: customerName.trim() || undefined,
-      customer_phone: customerPhone.trim() || undefined,
+      customer_name: customerName.trim() || customerUser.name || undefined,
+      customer_phone: customerPhone.trim() || customerUser.phone || undefined,
+      customer_address: customerAddress.trim() || undefined,
     });
     if (succeeded) {
       setCustomerName("");
       setCustomerPhone("");
+      setCustomerAddress("");
     }
   }
 
@@ -63,11 +75,28 @@ export default function CartDrawer({
                 <strong>{formatPrice(lastOrder.total_amount)}</strong>
               </div>
               <p className="order-confirm-note">
-                This order is now visible in your Admin Dashboard under <strong>Orders</strong>.
+                Track live delivery updates anytime in <strong>My Orders</strong>.
               </p>
               <button
                 type="button"
                 className="checkout-btn"
+                onClick={() => downloadOrderReceiptPdf(lastOrder)}
+              >
+                Download Booking Confirmation (PDF)
+              </button>
+              <button
+                type="button"
+                className="cart-receipt-track-btn"
+                onClick={() => {
+                  onDismissOrder?.();
+                  onTrackOrder?.();
+                }}
+              >
+                Track My Order &rarr;
+              </button>
+              <button
+                type="button"
+                className="cart-secondary-btn"
                 onClick={() => {
                   onDismissOrder?.();
                   onClose();
@@ -101,26 +130,46 @@ export default function CartDrawer({
 
         {cart.length > 0 && (
           <div className="cart-footer">
-            <div className="cart-customer-fields">
-              <input
-                type="text"
-                placeholder="Your name (optional)"
-                value={customerName}
-                onChange={(event) => setCustomerName(event.target.value)}
-                maxLength={100}
-                disabled={isCheckingOut}
-                aria-label="Customer name (optional)"
-              />
-              <input
-                type="tel"
-                placeholder="Mobile number (optional)"
-                value={customerPhone}
-                onChange={(event) => setCustomerPhone(event.target.value)}
-                maxLength={20}
-                disabled={isCheckingOut}
-                aria-label="Mobile number (optional)"
-              />
-            </div>
+            {customerUser ? (
+              <div className="cart-customer-fields">
+                <input
+                  type="text"
+                  placeholder={`Name (${customerUser.name})`}
+                  value={customerName}
+                  onChange={(event) => setCustomerName(event.target.value)}
+                  maxLength={100}
+                  disabled={isCheckingOut}
+                  aria-label="Customer name (optional)"
+                />
+                <input
+                  type="tel"
+                  placeholder={
+                    customerUser.phone
+                      ? `Mobile (${customerUser.phone})`
+                      : "Mobile number (optional)"
+                  }
+                  value={customerPhone}
+                  onChange={(event) => setCustomerPhone(event.target.value)}
+                  maxLength={20}
+                  disabled={isCheckingOut}
+                  aria-label="Mobile number (optional)"
+                />
+                <input
+                  type="text"
+                  placeholder="Delivery address (optional)"
+                  value={customerAddress}
+                  onChange={(event) => setCustomerAddress(event.target.value)}
+                  maxLength={500}
+                  disabled={isCheckingOut}
+                  aria-label="Delivery address (optional)"
+                />
+              </div>
+            ) : (
+              <p className="cart-auth-prompt">
+                Please sign in or create a free account to book your order and track its
+                status.
+              </p>
+            )}
 
             {checkoutError && (
               <p className="cart-error" role="alert">
@@ -137,7 +186,11 @@ export default function CartDrawer({
               onClick={handleCheckoutClick}
               disabled={isCheckingOut}
             >
-              {isCheckingOut ? "Placing Order..." : "Proceed to Checkout"}
+              {!customerUser
+                ? "Sign In / Register to Checkout"
+                : isCheckingOut
+                  ? "Placing Order..."
+                  : "Proceed to Checkout"}
             </button>
           </div>
         )}

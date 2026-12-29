@@ -10,6 +10,7 @@ export default function Footer({
   onOpenCart,
   onOpenAdmin,
   onOpenAbout,
+  onOpenOrders,
   onNavigateStore,
 }) {
   function handleCategoryClick(event, filter) {
@@ -72,6 +73,18 @@ export default function Footer({
                 }}
               >
                 About Us
+              </a>
+            </li>
+            <li>
+              <a
+                href="#orders"
+                onClick={(event) => {
+                  if (!onOpenOrders) return;
+                  event.preventDefault();
+                  onOpenOrders();
+                }}
+              >
+                Track My Orders
               </a>
             </li>
             <li>

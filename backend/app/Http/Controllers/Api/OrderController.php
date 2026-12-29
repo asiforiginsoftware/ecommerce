@@ -14,6 +14,13 @@ class OrderController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $user = $request->user();
+        if (! $user || ! $user->is_active) {
+            return response()->json([
+                'message' => 'Please sign in with an active account to place an order.',
+            ], 403);
+        }
+
         $validated = $request->validate([
             'customer_name' => ['nullable', 'string', 'max:100'],
             'customer_phone' => ['nullable', 'string', 'max:20'],
@@ -45,9 +52,10 @@ class OrderController extends Controller
         }
 
         $order = Order::create([
+            'user_id' => $user->id,
             'order_code' => $this->generateUniqueOrderCode(),
-            'customer_name' => $this->nullableTrim($validated['customer_name'] ?? null),
-            'customer_phone' => $this->nullableTrim($validated['customer_phone'] ?? null),
+            'customer_name' => $this->nullableTrim($validated['customer_name'] ?? null) ?? $user->name,
+            'customer_phone' => $this->nullableTrim($validated['customer_phone'] ?? null) ?? $user->phone,
             'customer_address' => $this->nullableTrim($validated['customer_address'] ?? null),
             'items' => $normalizedItems,
             'item_count' => $itemCount,
@@ -59,6 +67,45 @@ class OrderController extends Controller
             'message' => 'Order placed successfully.',
             'order' => $this->formatOrder($order),
         ], 201);
+    }
+
+    public function myOrders(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $codeQuery = $this->nullableTrim($request->query('code'));
+
+        $query = Order::query()
+            ->where('user_id', $user->id)
+            ->latest('id');
+
+        if ($codeQuery !== null) {
+            $query->where('order_code', strtolower($codeQuery));
+        }
+
+        $orders = $query->get()->map(fn (Order $order) => $this->formatOrder($order));
+
+        return response()->json([
+            'orders' => $orders,
+        ]);
+    }
+
+    public function trackOrder(Request $request, string $orderCode): JsonResponse
+    {
+        $user = $request->user();
+        $order = Order::query()
+            ->where('user_id', $user->id)
+            ->where('order_code', strtolower(trim($orderCode)))
+            ->first();
+
+        if (! $order) {
+            return response()->json([
+                'message' => 'Order not found for your account.',
+            ], 404);
+        }
+
+        return response()->json([
+            'order' => $this->formatOrder($order),
+        ]);
     }
 
     public function index(): JsonResponse
@@ -133,6 +180,7 @@ class OrderController extends Controller
     {
         return [
             'id' => $order->id,
+            'user_id' => $order->user_id,
             'order_code' => $order->order_code,
             'customer_name' => $order->customer_name,
             'customer_phone' => $order->customer_phone,
@@ -142,6 +190,7 @@ class OrderController extends Controller
             'total_amount' => $order->total_amount,
             'status' => $order->status,
             'created_at' => $order->created_at?->toIso8601String(),
+            'updated_at' => $order->updated_at?->toIso8601String(),
         ];
     }
 }

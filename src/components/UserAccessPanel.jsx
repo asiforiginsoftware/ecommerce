@@ -69,10 +69,10 @@ export default function UserAccessPanel({ currentAdminId, onUnauthorized, onNoti
 
   const stats = useMemo(() => {
     const admins = users.filter((user) => user.role === "admin").length;
-    const employees = users.filter((user) => user.role !== "admin").length;
-    const active = users.filter((user) => user.is_active).length;
+    const employees = users.filter((user) => user.role === "employee").length;
+    const customers = users.filter((user) => user.role === "customer").length;
     const sessions = users.reduce((sum, user) => sum + (user.active_tokens_count || 0), 0);
-    return { total: users.length, admins, employees, active, sessions };
+    return { total: users.length, admins, employees, customers, sessions };
   }, [users]);
 
   const filteredUsers = useMemo(() => {
@@ -269,8 +269,8 @@ export default function UserAccessPanel({ currentAdminId, onUnauthorized, onNoti
           <strong>{stats.employees}</strong>
         </div>
         <div className="admin-mini-stat">
-          <span>Active Sessions</span>
-          <strong>{stats.sessions}</strong>
+          <span>Customers</span>
+          <strong>{stats.customers}</strong>
         </div>
       </div>
 
@@ -322,6 +322,7 @@ export default function UserAccessPanel({ currentAdminId, onUnauthorized, onNoti
                 onChange={(event) => setForm({ ...form, role: event.target.value })}
                 disabled={editingUser?.id === currentAdminId}
               >
+                <option value="customer">Customer (Book &amp; track own orders)</option>
                 <option value="employee">Employee (No admin console access)</option>
                 <option value="admin">Admin (Full dashboard &amp; access control)</option>
               </select>
@@ -381,6 +382,7 @@ export default function UserAccessPanel({ currentAdminId, onUnauthorized, onNoti
           <option value="all">All Roles</option>
           <option value="admin">Admins Only</option>
           <option value="employee">Employees Only</option>
+          <option value="customer">Customers Only</option>
         </select>
       </div>
 
@@ -435,7 +437,11 @@ export default function UserAccessPanel({ currentAdminId, onUnauthorized, onNoti
                       <span
                         className={`admin-pill ${user.role === "admin" ? "is-dark" : "is-neutral"}`}
                       >
-                        {user.role === "admin" ? "Admin" : "Employee"}
+                        {user.role === "admin"
+                          ? "Admin"
+                          : user.role === "customer"
+                            ? "Customer"
+                            : "Employee"}
                       </span>
                     </td>
                     <td>

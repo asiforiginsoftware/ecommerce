@@ -4,10 +4,11 @@ import logoUrl from "../../mmlogo.png";
 export default function Header({
   itemCount,
   isCartOpen,
-  isAdminSignedIn,
-  isAboutActive,
+  customerUser,
+  activePage,
   onOpenCart,
-  onOpenLogin,
+  onOpenAccount,
+  onOpenOrders,
   onNavigateStore,
   onOpenAbout,
 }) {
@@ -51,8 +52,8 @@ export default function Header({
         </a>
         <a
           href="#about"
-          className={isAboutActive ? "is-active" : undefined}
-          aria-current={isAboutActive ? "page" : undefined}
+          className={activePage === "about" ? "is-active" : undefined}
+          aria-current={activePage === "about" ? "page" : undefined}
           onClick={(event) => {
             if (!onOpenAbout) return;
             event.preventDefault();
@@ -61,18 +62,30 @@ export default function Header({
         >
           About
         </a>
+        <a
+          href="#orders"
+          className={activePage === "orders" ? "is-active" : undefined}
+          aria-current={activePage === "orders" ? "page" : undefined}
+          onClick={(event) => {
+            if (!onOpenOrders) return;
+            event.preventDefault();
+            onOpenOrders();
+          }}
+        >
+          My Orders
+        </a>
       </nav>
       <div className="header-actions">
         <button
-          className={`login-toggle${isAdminSignedIn ? " is-signed-in" : ""}`}
+          className={`login-toggle${customerUser ? " is-signed-in" : ""}`}
           type="button"
-          onClick={onOpenLogin}
-          aria-label={isAdminSignedIn ? "Open admin dashboard" : "Admin login"}
+          onClick={customerUser ? onOpenOrders : onOpenAccount}
+          aria-label={customerUser ? "View your orders" : "Sign in or register"}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z" />
           </svg>
-          <span>{isAdminSignedIn ? "Dashboard" : "Login"}</span>
+          <span>{customerUser ? customerUser.name.split(" ")[0] : "Login"}</span>
         </button>
         <button
           className="cart-toggle"
