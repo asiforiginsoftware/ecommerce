@@ -82,8 +82,55 @@ body.cart-open {
     justify-self: center;
 }
 
-.cart-toggle {
+.header-actions {
     justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.login-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: transparent;
+    color: var(--dark);
+    border: 1.5px solid rgba(23, 23, 23, 0.25);
+    padding: 8px 16px;
+    border-radius: 30px;
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    white-space: nowrap;
+}
+
+.login-toggle svg {
+    width: 17px;
+    height: 17px;
+    fill: currentColor;
+    flex-shrink: 0;
+}
+
+.login-toggle:hover,
+.login-toggle.is-signed-in {
+    background: var(--dark);
+    border-color: var(--dark);
+    color: #ffffff;
+    transform: translateY(-2px);
+}
+
+.login-toggle.is-signed-in:hover {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--dark);
+}
+
+.login-toggle:focus-visible,
+.cart-toggle:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
 }
 
 .nav a {
@@ -634,12 +681,24 @@ body.cart-open {
         gap: 16px;
     }
 
-    .cart-toggle {
+    .header-actions {
         grid-area: cart;
+        gap: 7px;
     }
 
     .nav a {
         font-size: 14px;
+    }
+
+    .login-toggle {
+        padding: 7px 11px;
+        font-size: 13px;
+        gap: 5px;
+    }
+
+    .login-toggle svg {
+        width: 15px;
+        height: 15px;
     }
 
     .cart-toggle {

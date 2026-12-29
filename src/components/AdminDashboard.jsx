@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import logoUrl from "../../mmlogo.png";
 import { categoryFilters, formatPrice } from "../data/storefront.js";
+import UserAccessPanel from "./UserAccessPanel.jsx";
 import "../styles/admin.css";
 
 const PRODUCT_CATEGORIES = categoryFilters.filter((category) => category !== "all");
@@ -10,21 +11,31 @@ const FALLBACK_IMAGE =
 const NAV_ITEMS = [
   {
     id: "overview",
+    section: "Monitoring",
     label: "Overview",
     icon: "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z",
   },
   {
     id: "products",
+    section: "Monitoring",
     label: "Products",
     icon: "M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4",
   },
   {
     id: "activity",
+    section: "Monitoring",
     label: "Activity Log",
     icon: "M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z",
   },
   {
+    id: "access",
+    section: "Administration",
+    label: "User Access",
+    icon: "M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z",
+  },
+  {
     id: "system",
+    section: "Administration",
     label: "System Status",
     icon: "M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z",
   },
@@ -84,6 +95,8 @@ export default function AdminDashboard({
   serverSummary,
   onExit,
   onLogout,
+  onUnauthorized,
+  onNotify,
   onAddProduct,
   onUpdateProduct,
   onDeleteProduct,
@@ -244,39 +257,6 @@ export default function AdminDashboard({
     setFormError("");
   }
 
-  function handleExportSnapshot() {
-    const snapshot = {
-      exportedAt: new Date().toISOString(),
-      source: "Mumbai Made Local Admin Dashboard",
-      metrics: {
-        pageViews: analytics.pageViews,
-        cartOpens: analytics.cartOpens,
-        addToCartCount: analytics.addToCartCount,
-        removeFromCartCount: analytics.removeFromCartCount,
-        checkoutAttempts: analytics.checkoutAttempts,
-        activeCartItems: cartItemCount,
-        activeCartValue: cartTotalValue,
-      },
-      filterClicks: analytics.filterClicks,
-      productAdds: analytics.productAdds,
-      activeCart: cart,
-      catalogCount: products.length,
-      events: analytics.events,
-    };
-
-    const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `mumbai-made-report-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  }
-
   const activeTitle =
     NAV_ITEMS.find((item) => item.id === activeTab)?.label || "Dashboard";
 
@@ -299,30 +279,35 @@ export default function AdminDashboard({
         </div>
 
         <nav className="admin-nav" aria-label="Admin sections">
-          {NAV_ITEMS.map((item) => {
-            const isOutline = item.id !== "overview";
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={`admin-nav-btn${activeTab === item.id ? " is-active" : ""}`}
-                aria-current={activeTab === item.id ? "page" : undefined}
-                onClick={() => switchTab(item.id)}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  className={isOutline ? "icon-stroke" : "icon-fill"}
-                >
-                  <path d={item.icon} />
-                </svg>
-                <span>{item.label}</span>
-                {item.id === "activity" && analytics.events.length > 0 && (
-                  <span className="admin-nav-count">{analytics.events.length}</span>
-                )}
-              </button>
-            );
-          })}
+          {["Monitoring", "Administration"].map((section) => (
+            <div key={section}>
+              <div className="admin-nav-section-label">{section}</div>
+              {NAV_ITEMS.filter((item) => item.section === section).map((item) => {
+                const isOutline = item.id !== "overview";
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`admin-nav-btn${activeTab === item.id ? " is-active" : ""}`}
+                    aria-current={activeTab === item.id ? "page" : undefined}
+                    onClick={() => switchTab(item.id)}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                      className={isOutline ? "icon-stroke" : "icon-fill"}
+                    >
+                      <path d={item.icon} />
+                    </svg>
+                    <span>{item.label}</span>
+                    {item.id === "activity" && analytics.events.length > 0 && (
+                      <span className="admin-nav-count">{analytics.events.length}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="admin-sidebar-footer">
@@ -377,13 +362,6 @@ export default function AdminDashboard({
               onClick={onRefreshAnalytics}
             >
               Refresh
-            </button>
-            <button
-              type="button"
-              className="admin-btn admin-btn-primary"
-              onClick={handleExportSnapshot}
-            >
-              Export JSON
             </button>
           </div>
         </header>
@@ -867,6 +845,14 @@ export default function AdminDashboard({
                 </ul>
               )}
             </section>
+          )}
+
+          {activeTab === "access" && (
+            <UserAccessPanel
+              currentAdminId={adminUser?.id}
+              onUnauthorized={onUnauthorized || onLogout}
+              onNotify={(msg) => onNotify?.(msg)}
+            />
           )}
 
           {activeTab === "system" && (

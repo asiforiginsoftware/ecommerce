@@ -317,6 +317,13 @@ export default function App() {
           serverSummary={serverSummary}
           onExit={exitAdminView}
           onLogout={handleAdminLogout}
+          onUnauthorized={() => {
+            clearAdminToken();
+            setAdminUser(null);
+            setServerSummary(null);
+            setAdminAuthError("Your session expired. Please sign in again.");
+          }}
+          onNotify={(msg) => setMessage(msg)}
           onAddProduct={handleAddProduct}
           onUpdateProduct={handleUpdateProduct}
           onDeleteProduct={handleDeleteProduct}
@@ -334,7 +341,9 @@ export default function App() {
       <Header
         itemCount={itemCount}
         isCartOpen={isCartOpen}
+        isAdminSignedIn={Boolean(adminUser)}
         onOpenCart={openCart}
+        onOpenLogin={openAdminView}
       />
       <main>
         <Hero />

@@ -57,9 +57,11 @@ async function apiRequest(path, options = {}) {
     const firstValidationError = data.errors
       ? Object.values(data.errors).flat()[0]
       : null;
-    const error = new Error(
-      firstValidationError || data.message || `Request failed (${response.status})`,
-    );
+    const fallbackMessage =
+      response.status >= 500 && !data.message
+        ? "Cannot reach the Laravel API server (127.0.0.1:8000). Start it with: cd backend && php artisan serve"
+        : `Request failed (${response.status})`;
+    const error = new Error(firstValidationError || data.message || fallbackMessage);
     error.status = response.status;
     error.errors = data.errors || null;
     throw error;
@@ -93,4 +95,34 @@ export async function logoutAdmin() {
   } finally {
     clearAdminToken();
   }
+}
+
+export function fetchAdminUsers() {
+  return apiRequest("/api/admin/users");
+}
+
+export function createAdminUser(payload) {
+  return apiRequest("/api/admin/users", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateAdminUser(userId, payload) {
+  return apiRequest(`/api/admin/users/${userId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function revokeAdminUserTokens(userId) {
+  return apiRequest(`/api/admin/users/${userId}/revoke-tokens`, {
+    method: "POST",
+  });
+}
+
+export function deleteAdminUser(userId) {
+  return apiRequest(`/api/admin/users/${userId}`, {
+    method: "DELETE",
+  });
 }
