@@ -154,11 +154,13 @@ body.cart-open {
     transition: width 0.3s ease;
 }
 
-.nav a:hover {
+.nav a:hover,
+.nav a.is-active {
     color: var(--primary-dark);
 }
 
-.nav a:hover::after {
+.nav a:hover::after,
+.nav a.is-active::after {
     width: 100%;
 }
 
@@ -1044,4 +1046,106 @@ body.cart-open {
     opacity: 1;
     visibility: visible;
     transform: translate(-50%, 0);
+}
+
+.cart-customer-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.cart-customer-fields input {
+    width: 100%;
+    border: 1px solid #d4d4d8;
+    border-radius: 9px;
+    padding: 9px 12px;
+    font: inherit;
+    font-size: 13.5px;
+    background: #fafafa;
+    color: var(--dark);
+}
+
+.cart-customer-fields input:focus {
+    outline: none;
+    border-color: var(--primary-dark);
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(247, 181, 0, 0.2);
+}
+
+.cart-error {
+    background: #fee2e2;
+    color: #991b1b;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.checkout-btn:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+.order-confirm-card {
+    background: #fafafa;
+    border: 1.5px solid var(--primary);
+    border-radius: 16px;
+    padding: 22px 18px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.order-confirm-badge {
+    background: #dcfce7;
+    color: #166534;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 4px 12px;
+    border-radius: 999px;
+}
+
+.order-confirm-card h3 {
+    font-family: 'Archivo', sans-serif;
+    font-size: 18px;
+    color: var(--dark);
+}
+
+.order-confirm-sub {
+    font-size: 13.5px;
+    color: #52525b;
+}
+
+.order-confirm-code {
+    background: #171717;
+    color: var(--primary);
+    font-family: monospace;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 10px 18px;
+    border-radius: 10px;
+}
+
+.order-confirm-meta {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-top: 1px solid #e5e7eb;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 14px;
+}
+
+.order-confirm-note {
+    font-size: 12.5px;
+    color: #52525b;
+    line-height: 1.5;
+    margin-bottom: 4px;
 }

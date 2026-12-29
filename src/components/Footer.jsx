@@ -4,11 +4,28 @@ import { categoryFilters } from "../data/storefront.js";
 const formatLabel = (value) =>
   value === "all" ? "All Products" : value[0].toUpperCase() + value.slice(1);
 
-export default function Footer({ itemCount, onSelectCategory, onOpenCart, onOpenAdmin }) {
+export default function Footer({
+  itemCount,
+  onSelectCategory,
+  onOpenCart,
+  onOpenAdmin,
+  onOpenAbout,
+  onNavigateStore,
+}) {
   function handleCategoryClick(event, filter) {
     event.preventDefault();
     onSelectCategory(filter);
-    document.getElementById("products")?.scrollIntoView({ behavior: "smooth" });
+    if (onNavigateStore) {
+      onNavigateStore("products");
+    } else {
+      document.getElementById("products")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
+  function handleSectionClick(event, sectionId) {
+    if (!onNavigateStore) return;
+    event.preventDefault();
+    onNavigateStore(sectionId);
   }
 
   return (
@@ -28,13 +45,34 @@ export default function Footer({ itemCount, onSelectCategory, onOpenCart, onOpen
           <h3>Explore</h3>
           <ul className="footer-links">
             <li>
-              <a href="#home">Home</a>
+              <a href="#home" onClick={(event) => handleSectionClick(event, "home")}>
+                Home
+              </a>
             </li>
             <li>
-              <a href="#categories">Shop by Category</a>
+              <a
+                href="#categories"
+                onClick={(event) => handleSectionClick(event, "categories")}
+              >
+                Shop by Category
+              </a>
             </li>
             <li>
-              <a href="#products">Featured Products</a>
+              <a href="#products" onClick={(event) => handleSectionClick(event, "products")}>
+                Featured Products
+              </a>
+            </li>
+            <li>
+              <a
+                href="#about"
+                onClick={(event) => {
+                  if (!onOpenAbout) return;
+                  event.preventDefault();
+                  onOpenAbout();
+                }}
+              >
+                About Us
+              </a>
             </li>
             <li>
               <button type="button" className="footer-link-btn" onClick={onOpenCart}>

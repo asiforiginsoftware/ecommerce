@@ -5,13 +5,26 @@ export default function Header({
   itemCount,
   isCartOpen,
   isAdminSignedIn,
+  isAboutActive,
   onOpenCart,
   onOpenLogin,
+  onNavigateStore,
+  onOpenAbout,
 }) {
+  function handleNavClick(event, sectionId) {
+    if (!onNavigateStore) return;
+    event.preventDefault();
+    onNavigateStore(sectionId);
+  }
+
   return (
     <header className="navbar">
       <div className="logo">
-        <a href="#home" aria-label="Mumbai Made home">
+        <a
+          href="#home"
+          aria-label="Mumbai Made home"
+          onClick={(event) => handleNavClick(event, "home")}
+        >
           <img src={logoUrl} alt="Mumbai Made" />
         </a>
         <video
@@ -27,9 +40,27 @@ export default function Header({
         </video>
       </div>
       <nav className="nav" aria-label="Main">
-        <a href="#home">Home</a>
-        <a href="#categories">Categories</a>
-        <a href="#products">Products</a>
+        <a href="#home" onClick={(event) => handleNavClick(event, "home")}>
+          Home
+        </a>
+        <a href="#categories" onClick={(event) => handleNavClick(event, "categories")}>
+          Categories
+        </a>
+        <a href="#products" onClick={(event) => handleNavClick(event, "products")}>
+          Products
+        </a>
+        <a
+          href="#about"
+          className={isAboutActive ? "is-active" : undefined}
+          aria-current={isAboutActive ? "page" : undefined}
+          onClick={(event) => {
+            if (!onOpenAbout) return;
+            event.preventDefault();
+            onOpenAbout();
+          }}
+        >
+          About
+        </a>
       </nav>
       <div className="header-actions">
         <button

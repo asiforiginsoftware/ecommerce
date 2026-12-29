@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Header from "./components/Header.jsx";
 import Hero from "./components/Hero.jsx";
 import CategoryFilter from "./components/CategoryFilter.jsx";
 import CategoryCarousel from "./components/CategoryCarousel.jsx";
 import FeaturedProducts from "./components/FeaturedProducts.jsx";
 import Footer from "./components/Footer.jsx";
+import AboutPage from "./components/AboutPage.jsx";
 import CartDrawer from "./components/CartDrawer.jsx";
 import Toast from "./components/Toast.jsx";
 import AdminDashboard from "./components/AdminDashboard.jsx";
@@ -12,6 +13,7 @@ import AdminLogin from "./components/AdminLogin.jsx";
 import { readSavedCart } from "./utils/cartStorage.js";
 import {
   clearAdminToken,
+  createOrder,
   fetchAdminDashboard,
   fetchCurrentAdmin,
   getAdminToken,
@@ -30,25 +32,32 @@ import {
 } from "./utils/productStorage.js";
 
 const isAdminHash = () => window.location.hash === "#admin";
+const isAboutHash = () => window.location.hash === "#about";
 
 export default function App() {
   const [cart, setCart] = useState(readSavedCart);
   const [catalog, setCatalog] = useState(readStoredProducts);
   const [analytics, setAnalytics] = useState(readAnalytics);
   const [isAdminView, setIsAdminView] = useState(isAdminHash);
+  const [isAboutView, setIsAboutView] = useState(isAboutHash);
   const [adminUser, setAdminUser] = useState(null);
   const [adminAuthChecking, setAdminAuthChecking] = useState(false);
   const [adminAuthError, setAdminAuthError] = useState("");
   const [serverSummary, setServerSummary] = useState(null);
   const [activeFilter, setActiveFilter] = useState("all");
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
+  const [lastOrder, setLastOrder] = useState(null);
   const [message, setMessage] = useState("");
   const viewRecordedRef = useRef(false);
 
   useEffect(() => {
     const handleHashChange = () => {
       const nextIsAdmin = isAdminHash();
+      const nextIsAbout = isAboutHash();
       setIsAdminView(nextIsAdmin);
+      setIsAboutView(nextIsAbout);
       if (nextIsAdmin) setIsCartOpen(false);
     };
     window.addEventListener("hashchange", handleHashChange);
@@ -72,8 +81,15 @@ export default function App() {
   }, [isAdminView]);
 
   useEffect(() => {
-    if (!isAdminView) return;
-    if (adminUser) return;
+    if (!isAdminView) {
+      setAdminAuthChecking(false);
+      return;
+    }
+
+    if (adminUser) {
+      setAdminAuthChecking(false);
+      return;
+    }
 
     const existingToken = getAdminToken();
     if (!existingToken) {
@@ -81,35 +97,45 @@ export default function App() {
       return;
     }
 
+    const controller = new AbortController();
     let cancelled = false;
     setAdminAuthChecking(true);
     setAdminAuthError("");
 
-    fetchCurrentAdmin()
+    fetchCurrentAdmin({ signal: controller.signal })
       .then((data) => {
         if (cancelled) return;
         setAdminUser(data.admin);
-        return fetchAdminDashboard()
-          .then((dashboard) => {
-            if (!cancelled) setServerSummary(dashboard.server || null);
-          })
-          .catch(() => {
-            if (!cancelled) setServerSummary(null);
-          });
+        setAdminAuthChecking(false);
       })
       .catch((error) => {
-        if (cancelled) return;
+        if (cancelled || error?.name === "AbortError") return;
         clearAdminToken();
         setAdminUser(null);
         setServerSummary(null);
+        setAdminAuthChecking(false);
         if (error.status !== 401) {
           setAdminAuthError(error.message || "Could not verify admin session.");
         }
-      })
-      .finally(() => {
-        if (!cancelled) setAdminAuthChecking(false);
       });
 
+    return () => {
+      cancelled = true;
+      controller.abort();
+      setAdminAuthChecking(false);
+    };
+  }, [isAdminView, adminUser]);
+
+  useEffect(() => {
+    if (!isAdminView || !adminUser) return;
+    let cancelled = false;
+    fetchAdminDashboard()
+      .then((dashboard) => {
+        if (!cancelled) setServerSummary(dashboard.server || null);
+      })
+      .catch(() => {
+        if (!cancelled) setServerSummary(null);
+      });
     return () => {
       cancelled = true;
     };
@@ -178,9 +204,49 @@ export default function App() {
     }
   }
 
-  function handleCheckout() {
-    setAnalytics(recordEvent("checkout_attempt", { isEmpty: cart.length === 0, items: itemCount }));
-    setMessage(cart.length === 0 ? "Your cart is empty!" : "Checkout page is coming soon!");
+  async function handleCheckout(customerDetails = {}) {
+    if (cart.length === 0) {
+      setMessage("Your cart is empty!");
+      return false;
+    }
+
+    setIsCheckingOut(true);
+    setCheckoutError("");
+    setAnalytics(recordEvent("checkout_attempt", { isEmpty: false, items: itemCount }));
+
+    try {
+      const data = await createOrder({
+        ...customerDetails,
+        items: cart.map((item) => ({
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+        })),
+      });
+
+      const placedOrder = data.order;
+      setLastOrder(placedOrder);
+      updateCart([]);
+      setMessage(`Order placed: ${placedOrder.order_code}`);
+      if (serverSummary) {
+        setServerSummary((prev) =>
+          prev
+            ? {
+                ...prev,
+                total_orders: (prev.total_orders || 0) + 1,
+                pending_orders: (prev.pending_orders || 0) + 1,
+                total_revenue: (prev.total_revenue || 0) + placedOrder.total_amount,
+              }
+            : prev,
+        );
+      }
+      return true;
+    } catch (error) {
+      setCheckoutError(error.message || "Could not place order. Please try again.");
+      return false;
+    } finally {
+      setIsCheckingOut(false);
+    }
   }
 
   function handleAddProduct(product) {
@@ -233,6 +299,7 @@ export default function App() {
   function openAdminView() {
     window.location.hash = "#admin";
     setIsAdminView(true);
+    setIsAboutView(false);
     setIsCartOpen(false);
     setAnalytics(readAnalytics());
     window.scrollTo({ top: 0 });
@@ -241,12 +308,43 @@ export default function App() {
   function exitAdminView() {
     window.location.hash = "#home";
     setIsAdminView(false);
+    setIsAboutView(false);
     window.scrollTo({ top: 0 });
+  }
+
+  function openAboutView() {
+    window.location.hash = "#about";
+    setIsAdminView(false);
+    setIsAboutView(true);
+    setIsCartOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function navigateToStoreSection(sectionId = "home") {
+    const wasAway = isAdminView || isAboutView;
+    setIsAdminView(false);
+    setIsAboutView(false);
+    window.location.hash = `#${sectionId}`;
+    if (sectionId === "home") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth" });
+      }, wasAway ? 40 : 0);
+    });
+  }
+
+  function handleShopCategoryFromAbout(category) {
+    handleFilterChange(category);
+    navigateToStoreSection("products");
   }
 
   async function handleAdminLogin(credentials) {
     const data = await loginAdmin(credentials);
     setAdminAuthError("");
+    setAdminAuthChecking(false);
     setAdminUser(data.admin);
     setMessage(`Welcome back, ${data.admin.name}!`);
     try {
@@ -265,16 +363,28 @@ export default function App() {
     setMessage("Signed out of admin console.");
   }
 
+  const handleAdminUnauthorized = useCallback(() => {
+    clearAdminToken();
+    setAdminUser(null);
+    setServerSummary(null);
+    setAdminAuthError("Your session expired. Please sign in again.");
+  }, []);
+
+  const handleOrderSummaryChange = useCallback((summary) => {
+    setServerSummary((prev) => ({ ...(prev || {}), ...summary }));
+  }, []);
+
+  const handleNotify = useCallback((msg) => {
+    setMessage(msg);
+  }, []);
+
   function handleRefreshAdmin() {
     setAnalytics(readAnalytics());
     fetchAdminDashboard()
       .then((dashboard) => setServerSummary(dashboard.server || null))
       .catch((error) => {
         if (error.status === 401) {
-          clearAdminToken();
-          setAdminUser(null);
-          setServerSummary(null);
-          setAdminAuthError("Your session expired. Please sign in again.");
+          handleAdminUnauthorized();
         }
       });
   }
@@ -285,11 +395,22 @@ export default function App() {
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
 
   if (isAdminView) {
-    if (adminAuthChecking) {
+    if (adminAuthChecking && !adminUser) {
       return (
         <div className="admin-auth-loading" role="status" aria-live="polite">
           <div className="admin-spinner" aria-hidden="true" />
           <p>Verifying admin session...</p>
+          <button
+            type="button"
+            className="admin-auth-cancel"
+            onClick={() => {
+              clearAdminToken();
+              setAdminAuthChecking(false);
+              setAdminAuthError("");
+            }}
+          >
+            Go to Login
+          </button>
         </div>
       );
     }
@@ -317,13 +438,9 @@ export default function App() {
           serverSummary={serverSummary}
           onExit={exitAdminView}
           onLogout={handleAdminLogout}
-          onUnauthorized={() => {
-            clearAdminToken();
-            setAdminUser(null);
-            setServerSummary(null);
-            setAdminAuthError("Your session expired. Please sign in again.");
-          }}
-          onNotify={(msg) => setMessage(msg)}
+          onUnauthorized={handleAdminUnauthorized}
+          onNotify={handleNotify}
+          onOrderSummaryChange={handleOrderSummaryChange}
           onAddProduct={handleAddProduct}
           onUpdateProduct={handleUpdateProduct}
           onDeleteProduct={handleDeleteProduct}
@@ -342,27 +459,44 @@ export default function App() {
         itemCount={itemCount}
         isCartOpen={isCartOpen}
         isAdminSignedIn={Boolean(adminUser)}
+        isAboutActive={isAboutView}
         onOpenCart={openCart}
         onOpenLogin={openAdminView}
+        onNavigateStore={navigateToStoreSection}
+        onOpenAbout={openAboutView}
       />
-      <main>
-        <Hero />
-        <CategoryFilter activeFilter={activeFilter} onFilterChange={handleFilterChange} />
-        <CategoryCarousel />
-        <FeaturedProducts products={visibleProducts} onAddToCart={addToCart} />
-      </main>
+      {isAboutView ? (
+        <AboutPage
+          products={catalog}
+          onShopCategory={handleShopCategoryFromAbout}
+          onNavigateStore={navigateToStoreSection}
+        />
+      ) : (
+        <main>
+          <Hero />
+          <CategoryFilter activeFilter={activeFilter} onFilterChange={handleFilterChange} />
+          <CategoryCarousel />
+          <FeaturedProducts products={visibleProducts} onAddToCart={addToCart} />
+        </main>
+      )}
       <Footer
         itemCount={itemCount}
         onSelectCategory={handleFilterChange}
         onOpenCart={openCart}
         onOpenAdmin={openAdminView}
+        onOpenAbout={openAboutView}
+        onNavigateStore={navigateToStoreSection}
       />
       <CartDrawer
         cart={cart}
         isOpen={isCartOpen}
+        isCheckingOut={isCheckingOut}
+        checkoutError={checkoutError}
+        lastOrder={lastOrder}
         onClose={() => setIsCartOpen(false)}
         onRemove={removeFromCart}
         onCheckout={handleCheckout}
+        onDismissOrder={() => setLastOrder(null)}
       />
       <Toast message={message} />
     </>

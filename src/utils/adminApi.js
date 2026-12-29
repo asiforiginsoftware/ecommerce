@@ -34,18 +34,41 @@ async function apiRequest(path, options = {}) {
     ...(options.headers || {}),
   };
 
+  const controller = new AbortController();
+  const callerSignal = options.signal;
+  const forwardAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      controller.abort();
+    } else {
+      callerSignal.addEventListener("abort", forwardAbort, { once: true });
+    }
+  }
+  const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+
   let response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...options,
       headers,
+      signal: controller.signal,
     });
-  } catch {
+  } catch (err) {
+    if (err?.name === "AbortError" && callerSignal?.aborted) {
+      throw err;
+    }
     const error = new Error(
-      "Cannot reach the Laravel API server. Start it with: cd backend && php artisan serve",
+      err?.name === "AbortError"
+        ? "Request timed out. Make sure the Laravel API server is running on 127.0.0.1:8000."
+        : "Cannot reach the Laravel API server. Start it with: cd backend && php artisan serve",
     );
     error.status = 0;
     throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+    if (callerSignal) {
+      callerSignal.removeEventListener("abort", forwardAbort);
+    }
   }
 
   const contentType = response.headers.get("content-type") || "";
@@ -81,8 +104,8 @@ export async function loginAdmin({ email, password }) {
   return data;
 }
 
-export function fetchCurrentAdmin() {
-  return apiRequest("/api/admin/me");
+export function fetchCurrentAdmin(options = {}) {
+  return apiRequest("/api/admin/me", options);
 }
 
 export function fetchAdminDashboard() {
@@ -123,6 +146,32 @@ export function revokeAdminUserTokens(userId) {
 
 export function deleteAdminUser(userId) {
   return apiRequest(`/api/admin/users/${userId}`, {
+    method: "DELETE",
+  });
+}
+
+// Storefront order checkout (public)
+export function createOrder(payload) {
+  return apiRequest("/api/orders", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+// Admin order management (protected)
+export function fetchAdminOrders() {
+  return apiRequest("/api/admin/orders");
+}
+
+export function updateAdminOrderStatus(orderId, status) {
+  return apiRequest(`/api/admin/orders/${orderId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+}
+
+export function deleteAdminOrder(orderId) {
+  return apiRequest(`/api/admin/orders/${orderId}`, {
     method: "DELETE",
   });
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createAdminUser,
   deleteAdminUser,
@@ -41,6 +41,11 @@ export default function UserAccessPanel({ currentAdminId, onUnauthorized, onNoti
   const [busyId, setBusyId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
+  const onUnauthorizedRef = useRef(onUnauthorized);
+  useEffect(() => {
+    onUnauthorizedRef.current = onUnauthorized;
+  }, [onUnauthorized]);
+
   const loadUsers = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -49,14 +54,14 @@ export default function UserAccessPanel({ currentAdminId, onUnauthorized, onNoti
       setUsers(Array.isArray(data.users) ? data.users : []);
     } catch (err) {
       if (err.status === 401) {
-        onUnauthorized();
+        onUnauthorizedRef.current?.();
         return;
       }
       setError(err.message || "Could not load user accounts.");
     } finally {
       setLoading(false);
     }
-  }, [onUnauthorized]);
+  }, []);
 
   useEffect(() => {
     loadUsers();

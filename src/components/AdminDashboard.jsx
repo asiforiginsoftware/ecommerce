@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import logoUrl from "../../mmlogo.png";
 import { categoryFilters, formatPrice } from "../data/storefront.js";
 import UserAccessPanel from "./UserAccessPanel.jsx";
+import OrdersPanel from "./OrdersPanel.jsx";
 import "../styles/admin.css";
 
 const PRODUCT_CATEGORIES = categoryFilters.filter((category) => category !== "all");
@@ -14,6 +15,12 @@ const NAV_ITEMS = [
     section: "Monitoring",
     label: "Overview",
     icon: "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z",
+  },
+  {
+    id: "orders",
+    section: "Monitoring",
+    label: "Orders",
+    icon: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4",
   },
   {
     id: "products",
@@ -97,6 +104,7 @@ export default function AdminDashboard({
   onLogout,
   onUnauthorized,
   onNotify,
+  onOrderSummaryChange,
   onAddProduct,
   onUpdateProduct,
   onDeleteProduct,
@@ -124,10 +132,6 @@ export default function AdminDashboard({
 
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const cartTotalValue = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const activeCategories = useMemo(
-    () => new Set(products.map((product) => product.category)).size,
-    [products],
-  );
   const addRate =
     analytics.pageViews > 0
       ? Math.round((analytics.addToCartCount / analytics.pageViews) * 100)
@@ -300,6 +304,9 @@ export default function AdminDashboard({
                       <path d={item.icon} />
                     </svg>
                     <span>{item.label}</span>
+                    {item.id === "orders" && (serverSummary?.pending_orders || 0) > 0 && (
+                      <span className="admin-nav-count">{serverSummary.pending_orders}</span>
+                    )}
                     {item.id === "activity" && analytics.events.length > 0 && (
                       <span className="admin-nav-count">{analytics.events.length}</span>
                     )}
@@ -400,11 +407,13 @@ export default function AdminDashboard({
                   </span>
                 </article>
                 <article className="admin-kpi-card">
-                  <span className="admin-kpi-label">Catalog Products</span>
-                  <strong className="admin-kpi-value">{products.length}</strong>
+                  <span className="admin-kpi-label">Orders Placed</span>
+                  <strong className="admin-kpi-value">
+                    {serverSummary?.total_orders ?? 0}
+                  </strong>
                   <span className="admin-kpi-meta">
-                    {activeCategories} active categor{activeCategories === 1 ? "y" : "ies"} ·{" "}
-                    {analytics.checkoutAttempts} checkout clicks
+                    {serverSummary?.pending_orders ?? 0} pending &middot;{" "}
+                    {formatPrice(serverSummary?.total_revenue ?? 0)} revenue
                   </span>
                 </article>
               </section>
@@ -524,6 +533,14 @@ export default function AdminDashboard({
                 </section>
               </div>
             </>
+          )}
+
+          {activeTab === "orders" && (
+            <OrdersPanel
+              onUnauthorized={onUnauthorized || onLogout}
+              onNotify={(msg) => onNotify?.(msg)}
+              onSummaryChange={onOrderSummaryChange}
+            />
           )}
 
           {activeTab === "products" && (
@@ -941,10 +958,11 @@ export default function AdminDashboard({
                     <div>
                       <strong>Orders &amp; Checkout</strong>
                       <span>
-                        Storefront checkout is currently a placeholder toast notification.
+                        Storefront checkout creates persisted orders with unique{" "}
+                        <code>mumbai...</code> IDs in Laravel.
                       </span>
                     </div>
-                    <span className="admin-pill is-amber">Not Built</span>
+                    <span className="admin-pill is-green">Live</span>
                   </li>
                 </ul>
               </section>

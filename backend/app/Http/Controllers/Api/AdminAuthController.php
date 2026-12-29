@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Order;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -79,6 +80,9 @@ class AdminAuthController extends Controller
                 'database_driver' => DB::connection()->getDriverName(),
                 'admin_count' => User::where('is_admin', true)->count(),
                 'active_tokens' => $activeTokens,
+                'total_orders' => Order::count(),
+                'pending_orders' => Order::where('status', 'pending')->count(),
+                'total_revenue' => (int) Order::where('status', '!=', 'cancelled')->sum('total_amount'),
                 'server_time' => now()->toIso8601String(),
             ],
         ]);
