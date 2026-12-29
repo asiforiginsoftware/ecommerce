@@ -1,0 +1,361 @@
+import { useEffect, useRef, useState } from "react";
+import Header from "./components/Header.jsx";
+import Hero from "./components/Hero.jsx";
+import CategoryFilter from "./components/CategoryFilter.jsx";
+import CategoryCarousel from "./components/CategoryCarousel.jsx";
+import FeaturedProducts from "./components/FeaturedProducts.jsx";
+import Footer from "./components/Footer.jsx";
+import CartDrawer from "./components/CartDrawer.jsx";
+import Toast from "./components/Toast.jsx";
+import AdminDashboard from "./components/AdminDashboard.jsx";
+import AdminLogin from "./components/AdminLogin.jsx";
+import { readSavedCart } from "./utils/cartStorage.js";
+import {
+  clearAdminToken,
+  fetchAdminDashboard,
+  fetchCurrentAdmin,
+  getAdminToken,
+  loginAdmin,
+  logoutAdmin,
+} from "./utils/adminApi.js";
+import {
+  clearAnalytics,
+  readAnalytics,
+  recordEvent,
+} from "./utils/analytics.js";
+import {
+  readStoredProducts,
+  resetStoredProducts,
+  saveProducts,
+} from "./utils/productStorage.js";
+
+const isAdminHash = () => window.location.hash === "#admin";
+
+export default function App() {
+  const [cart, setCart] = useState(readSavedCart);
+  const [catalog, setCatalog] = useState(readStoredProducts);
+  const [analytics, setAnalytics] = useState(readAnalytics);
+  const [isAdminView, setIsAdminView] = useState(isAdminHash);
+  const [adminUser, setAdminUser] = useState(null);
+  const [adminAuthChecking, setAdminAuthChecking] = useState(false);
+  const [adminAuthError, setAdminAuthError] = useState("");
+  const [serverSummary, setServerSummary] = useState(null);
+  const [activeFilter, setActiveFilter] = useState("all");
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const viewRecordedRef = useRef(false);
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      const nextIsAdmin = isAdminHash();
+      setIsAdminView(nextIsAdmin);
+      if (nextIsAdmin) setIsCartOpen(false);
+    };
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
+  }, []);
+
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key === "mumbaiCart") setCart(readSavedCart());
+      if (event.key === "mumbaiProducts") setCatalog(readStoredProducts());
+      if (event.key === "mumbaiAnalytics") setAnalytics(readAnalytics());
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  useEffect(() => {
+    if (isAdminView || viewRecordedRef.current) return;
+    viewRecordedRef.current = true;
+    setAnalytics(recordEvent("page_view"));
+  }, [isAdminView]);
+
+  useEffect(() => {
+    if (!isAdminView) return;
+    if (adminUser) return;
+
+    const existingToken = getAdminToken();
+    if (!existingToken) {
+      setAdminAuthChecking(false);
+      return;
+    }
+
+    let cancelled = false;
+    setAdminAuthChecking(true);
+    setAdminAuthError("");
+
+    fetchCurrentAdmin()
+      .then((data) => {
+        if (cancelled) return;
+        setAdminUser(data.admin);
+        return fetchAdminDashboard()
+          .then((dashboard) => {
+            if (!cancelled) setServerSummary(dashboard.server || null);
+          })
+          .catch(() => {
+            if (!cancelled) setServerSummary(null);
+          });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        clearAdminToken();
+        setAdminUser(null);
+        setServerSummary(null);
+        if (error.status !== 401) {
+          setAdminAuthError(error.message || "Could not verify admin session.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAdminAuthChecking(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdminView, adminUser]);
+
+  useEffect(() => {
+    document.body.classList.toggle("cart-open", !isAdminView && isCartOpen);
+    return () => document.body.classList.remove("cart-open");
+  }, [isAdminView, isCartOpen]);
+
+  useEffect(() => {
+    if (!isCartOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setIsCartOpen(false);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isCartOpen]);
+
+  useEffect(() => {
+    if (!message) return undefined;
+    const timeout = window.setTimeout(() => setMessage(""), 2000);
+    return () => window.clearTimeout(timeout);
+  }, [message]);
+
+  function updateCart(nextCart) {
+    setCart(nextCart);
+    try {
+      localStorage.setItem("mumbaiCart", JSON.stringify(nextCart));
+      return true;
+    } catch (error) {
+      console.error("Could not save the cart.", error);
+      setMessage("Your cart could not be saved on this device.");
+      return false;
+    }
+  }
+
+  function openCart() {
+    setIsCartOpen(true);
+    setAnalytics(recordEvent("cart_open"));
+  }
+
+  function handleFilterChange(category) {
+    setActiveFilter(category);
+    setAnalytics(recordEvent("filter_click", { category }));
+  }
+
+  function addToCart(product) {
+    const existing = cart.find((item) => item.name === product.name);
+    const nextCart = existing
+      ? cart.map((item) =>
+          item.name === product.name ? { ...item, quantity: item.quantity + 1 } : item,
+        )
+      : [...cart, { name: product.name, price: product.price, quantity: 1 }];
+
+    if (updateCart(nextCart)) {
+      setMessage(`${product.name} added to cart!`);
+      setAnalytics(recordEvent("add_to_cart", { name: product.name }));
+    }
+  }
+
+  function removeFromCart(name) {
+    if (updateCart(cart.filter((item) => item.name !== name))) {
+      setMessage("Product removed!");
+      setAnalytics(recordEvent("remove_from_cart", { name }));
+    }
+  }
+
+  function handleCheckout() {
+    setAnalytics(recordEvent("checkout_attempt", { isEmpty: cart.length === 0, items: itemCount }));
+    setMessage(cart.length === 0 ? "Your cart is empty!" : "Checkout page is coming soon!");
+  }
+
+  function handleAddProduct(product) {
+    const nextCatalog = [product, ...catalog];
+    setCatalog(nextCatalog);
+    if (saveProducts(nextCatalog)) {
+      setAnalytics(recordEvent("product_added", { name: product.name }));
+      setMessage(`${product.name} added to catalog.`);
+    }
+  }
+
+  function handleUpdateProduct(originalName, updatedProduct) {
+    const nextCatalog = catalog.map((item) =>
+      item.name === originalName ? updatedProduct : item,
+    );
+    setCatalog(nextCatalog);
+    if (saveProducts(nextCatalog)) {
+      const nextCart = cart.map((item) =>
+        item.name === originalName
+          ? { ...item, name: updatedProduct.name, price: updatedProduct.price }
+          : item,
+      );
+      if (nextCart.some((item, index) => item !== cart[index])) updateCart(nextCart);
+      setAnalytics(recordEvent("product_updated", { name: updatedProduct.name }));
+      setMessage(`${updatedProduct.name} updated.`);
+    }
+  }
+
+  function handleDeleteProduct(name) {
+    const nextCatalog = catalog.filter((item) => item.name !== name);
+    setCatalog(nextCatalog);
+    if (saveProducts(nextCatalog)) {
+      setAnalytics(recordEvent("product_deleted", { name }));
+      setMessage(`${name} deleted.`);
+    }
+  }
+
+  function handleResetCatalog() {
+    const defaults = resetStoredProducts();
+    setCatalog(defaults);
+    setAnalytics(recordEvent("catalog_reset"));
+    setMessage("Catalog reset to defaults.");
+  }
+
+  function handleClearAnalytics() {
+    setAnalytics(clearAnalytics());
+    setMessage("Telemetry cleared.");
+  }
+
+  function openAdminView() {
+    window.location.hash = "#admin";
+    setIsAdminView(true);
+    setIsCartOpen(false);
+    setAnalytics(readAnalytics());
+    window.scrollTo({ top: 0 });
+  }
+
+  function exitAdminView() {
+    window.location.hash = "#home";
+    setIsAdminView(false);
+    window.scrollTo({ top: 0 });
+  }
+
+  async function handleAdminLogin(credentials) {
+    const data = await loginAdmin(credentials);
+    setAdminAuthError("");
+    setAdminUser(data.admin);
+    setMessage(`Welcome back, ${data.admin.name}!`);
+    try {
+      const dashboard = await fetchAdminDashboard();
+      setServerSummary(dashboard.server || null);
+    } catch {
+      setServerSummary(null);
+    }
+  }
+
+  async function handleAdminLogout() {
+    await logoutAdmin();
+    setAdminUser(null);
+    setServerSummary(null);
+    setAdminAuthError("");
+    setMessage("Signed out of admin console.");
+  }
+
+  function handleRefreshAdmin() {
+    setAnalytics(readAnalytics());
+    fetchAdminDashboard()
+      .then((dashboard) => setServerSummary(dashboard.server || null))
+      .catch((error) => {
+        if (error.status === 401) {
+          clearAdminToken();
+          setAdminUser(null);
+          setServerSummary(null);
+          setAdminAuthError("Your session expired. Please sign in again.");
+        }
+      });
+  }
+
+  const visibleProducts = catalog.filter(
+    (product) => activeFilter === "all" || product.category === activeFilter,
+  );
+  const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
+
+  if (isAdminView) {
+    if (adminAuthChecking) {
+      return (
+        <div className="admin-auth-loading" role="status" aria-live="polite">
+          <div className="admin-spinner" aria-hidden="true" />
+          <p>Verifying admin session...</p>
+        </div>
+      );
+    }
+
+    if (!adminUser) {
+      return (
+        <>
+          <AdminLogin
+            onLogin={handleAdminLogin}
+            onExit={exitAdminView}
+            initialError={adminAuthError}
+          />
+          <Toast message={message} />
+        </>
+      );
+    }
+
+    return (
+      <>
+        <AdminDashboard
+          products={catalog}
+          cart={cart}
+          analytics={analytics}
+          adminUser={adminUser}
+          serverSummary={serverSummary}
+          onExit={exitAdminView}
+          onLogout={handleAdminLogout}
+          onAddProduct={handleAddProduct}
+          onUpdateProduct={handleUpdateProduct}
+          onDeleteProduct={handleDeleteProduct}
+          onResetCatalog={handleResetCatalog}
+          onClearAnalytics={handleClearAnalytics}
+          onRefreshAnalytics={handleRefreshAdmin}
+        />
+        <Toast message={message} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Header
+        itemCount={itemCount}
+        isCartOpen={isCartOpen}
+        onOpenCart={openCart}
+      />
+      <main>
+        <Hero />
+        <CategoryFilter activeFilter={activeFilter} onFilterChange={handleFilterChange} />
+        <CategoryCarousel />
+        <FeaturedProducts products={visibleProducts} onAddToCart={addToCart} />
+      </main>
+      <Footer
+        itemCount={itemCount}
+        onSelectCategory={handleFilterChange}
+        onOpenCart={openCart}
+        onOpenAdmin={openAdminView}
+      />
+      <CartDrawer
+        cart={cart}
+        isOpen={isCartOpen}
+        onClose={() => setIsCartOpen(false)}
+        onRemove={removeFromCart}
+        onCheckout={handleCheckout}
+      />
+      <Toast message={message} />
+    </>
+  );
+}

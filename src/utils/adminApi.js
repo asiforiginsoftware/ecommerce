@@ -1,0 +1,96 @@
+const TOKEN_KEY = "mumbaiAdminToken";
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
+export function getAdminToken() {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setAdminToken(token) {
+  try {
+    if (token) {
+      sessionStorage.setItem(TOKEN_KEY, token);
+    } else {
+      sessionStorage.removeItem(TOKEN_KEY);
+    }
+  } catch (error) {
+    console.error("Could not persist admin session token.", error);
+  }
+}
+
+export function clearAdminToken() {
+  setAdminToken("");
+}
+
+async function apiRequest(path, options = {}) {
+  const token = getAdminToken();
+  const headers = {
+    Accept: "application/json",
+    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {}),
+  };
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    const error = new Error(
+      "Cannot reach the Laravel API server. Start it with: cd backend && php artisan serve",
+    );
+    error.status = 0;
+    throw error;
+  }
+
+  const contentType = response.headers.get("content-type") || "";
+  const data = contentType.includes("application/json")
+    ? await response.json().catch(() => ({}))
+    : {};
+
+  if (!response.ok) {
+    const firstValidationError = data.errors
+      ? Object.values(data.errors).flat()[0]
+      : null;
+    const error = new Error(
+      firstValidationError || data.message || `Request failed (${response.status})`,
+    );
+    error.status = response.status;
+    error.errors = data.errors || null;
+    throw error;
+  }
+
+  return data;
+}
+
+export async function loginAdmin({ email, password }) {
+  const data = await apiRequest("/api/admin/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+  if (data.token) {
+    setAdminToken(data.token);
+  }
+  return data;
+}
+
+export function fetchCurrentAdmin() {
+  return apiRequest("/api/admin/me");
+}
+
+export function fetchAdminDashboard() {
+  return apiRequest("/api/admin/dashboard");
+}
+
+export async function logoutAdmin() {
+  try {
+    await apiRequest("/api/admin/logout", { method: "POST" });
+  } finally {
+    clearAdminToken();
+  }
+}
