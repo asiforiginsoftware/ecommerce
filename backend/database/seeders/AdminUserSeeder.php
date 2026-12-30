@@ -28,3 +28,4 @@ class AdminUserSeeder extends Seeder
         $user->save();
     }
 }
+?>
