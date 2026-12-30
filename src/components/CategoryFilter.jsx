@@ -3,7 +3,8 @@ import { categoryFilters } from "../data/storefront.js";
 export default function CategoryFilter({ activeFilter, onFilterChange }) {
   return (
     <section className="categories" id="categories" aria-labelledby="cat-heading">
-      <h2 id="cat-heading">Shop by category</h2>
+      <h2 id="cat-heading">Filter the collection</h2>
+      <p className="filter-intro">Find just what you’re looking for.</p>
       <div className="filters" role="group" aria-label="Filter products by category">
         {categoryFilters.map((filter) => (
           <button

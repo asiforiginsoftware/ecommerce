@@ -5,6 +5,51 @@ import sneakersImage from "../../recources/1791971588.jpg";
 import sweatersImage from "../../recources/1793092360.jpg";
 import jacketsImage from "../../recources/1793092379.jpg";
 
+export const apparelProducts = [
+  {
+    name: "Shirts",
+    category: "fashion",
+    price: 6545,
+    image: shirtsImage,
+    alt: "Shirts",
+  },
+  {
+    name: "Trousers",
+    category: "fashion",
+    price: 6546,
+    image: trousersImage,
+    alt: "Trousers",
+  },
+  {
+    name: "T-shirts",
+    category: "fashion",
+    price: 5486,
+    image: tShirtsImage,
+    alt: "T-shirts",
+  },
+  {
+    name: "Sneakers",
+    category: "shoes",
+    price: 46545,
+    image: sneakersImage,
+    alt: "Sneakers",
+  },
+  {
+    name: "Sweaters",
+    category: "fashion",
+    price: 656,
+    image: sweatersImage,
+    alt: "Sweaters",
+  },
+  {
+    name: "Jackets",
+    category: "fashion",
+    price: 68596,
+    image: jacketsImage,
+    alt: "Jackets",
+  },
+];
+
 export const products = [
   {
     name: "Wireless Headphones",
@@ -34,16 +79,10 @@ export const products = [
     image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600",
     alt: "Red sports shoe",
   },
+  ...apparelProducts,
 ];
 
-export const categories = [
-  { name: "SHIRTS", image: shirtsImage, alt: "Shirts" },
-  { name: "TROUSERS", image: trousersImage, alt: "Trousers" },
-  { name: "T-SHIRTS", image: tShirtsImage, alt: "T-shirts" },
-  { name: "SNEAKERS", image: sneakersImage, alt: "Sneakers" },
-  { name: "SWEATERS", image: sweatersImage, alt: "Sweaters" },
-  { name: "JACKETS", image: jacketsImage, alt: "Jackets" },
-];
+export const categories = apparelProducts;
 
 export const categoryFilters = ["all", "electronics", "fashion", "shoes", "watches"];
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Header from "./components/Header.jsx";
 import Hero from "./components/Hero.jsx";
 import CategoryFilter from "./components/CategoryFilter.jsx";
-import CategoryCarousel from "./components/CategoryCarousel.jsx";
+import ProductCarousel from "./components/ProductCarousel.jsx";
 import FeaturedProducts from "./components/FeaturedProducts.jsx";
 import Footer from "./components/Footer.jsx";
 import AboutPage from "./components/AboutPage.jsx";
@@ -35,6 +35,7 @@ import {
   readAnalytics,
   recordEvent,
 } from "./utils/analytics.js";
+import { apparelProducts } from "./data/storefront.js";
 import {
   readStoredProducts,
   resetStoredProducts,
@@ -613,8 +614,8 @@ export default function App() {
       ) : (
         <main>
           <Hero />
+          <ProductCarousel products={apparelProducts} onAddToCart={addToCart} />
           <CategoryFilter activeFilter={activeFilter} onFilterChange={handleFilterChange} />
-          <CategoryCarousel />
           <FeaturedProducts products={visibleProducts} onAddToCart={addToCart} />
         </main>
       )}

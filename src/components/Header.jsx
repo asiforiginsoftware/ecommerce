@@ -1,4 +1,3 @@
-import heroVideoUrl from "../../company.mp4";
 import logoUrl from "../../mmlogo.png";
 
 export default function Header({
@@ -28,17 +27,6 @@ export default function Header({
         >
           <img src={logoUrl} alt="Mumbai Made" />
         </a>
-        <video
-          className="nav-logo-video"
-          autoPlay
-          muted
-          loop
-          playsInline
-          aria-hidden="true"
-          tabIndex={-1}
-        >
-          <source src={heroVideoUrl} type="video/mp4" />
-        </video>
       </div>
       <nav className="nav" aria-label="Main">
         <a href="#home" onClick={(event) => handleNavClick(event, "home")}>
